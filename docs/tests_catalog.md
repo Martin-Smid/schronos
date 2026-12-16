@@ -1,6 +1,6 @@
 # Test catalogue
 
-Follow a file link for the full setup, reference solution and tolerances. Run individual scripts from the repository root. The regression and validation suites both run with `python tests/run_all.py`. Standalone scripts run individually. 168 scripts listed, including the spin measurement scripts: 109 registered in `tests/run_all.py` (73 regression, 36 validation) and 6 spin tests that run individually. See the [tests README](https://github.com/Martin-Smid/schronos/blob/main/tests/README.md) for performance benchmarks and profiling commands.
+Follow a file link for the full setup, reference solution and tolerances. Run individual scripts from the repository root. The regression and validation suites both run with `python tests/run_all.py`. Standalone scripts run individually. 169 scripts listed, including the spin measurement scripts: 109 registered in `tests/run_all.py` (73 regression, 36 validation) and 6 spin tests that run individually. See the [tests README](https://github.com/Martin-Smid/schronos/blob/main/tests/README.md) for performance benchmarks and profiling commands.
 
 ## ULDM solver, solitons, self-interaction
 
@@ -188,6 +188,7 @@ Follow a file link for the full setup, reference solution and tolerances. Run in
 | [`other/test_wave_function_fixes.py`](https://github.com/Martin-Smid/schronos/blob/main/tests/other/test_wave_function_fixes.py) | fixes in Wave_function (schronos/Classes/Wave_function_class.py), N = 16 (the radius check N = 64), no evolution. | standalone | `python tests/other/test_wave_function_fixes.py` |
 | [`other/test_wave_packet_fixes.py`](https://github.com/Martin-Smid/schronos/blob/main/tests/other/test_wave_packet_fixes.py) | fixes in Packet (schronos/Classes/Wave_Packet_Class.py), N = 16, 3D unless stated, evolution only in check 1. | standalone | `python tests/other/test_wave_packet_fixes.py` |
 | [`other/test_wave_vector_fixes.py`](https://github.com/Martin-Smid/schronos/blob/main/tests/other/test_wave_vector_fixes.py) | fixes in Wave_vector_class (schronos/Classes/Wave_vector_class.py), N = 16, no evolution. | standalone | `python tests/other/test_wave_vector_fixes.py` |
+| [`other/test_yt_snapshot.py`](https://github.com/Martin-Smid/schronos/blob/main/tests/other/test_yt_snapshot.py) | Check yt slice orientation and projected surface density on a non-cubic grid. | standalone | `python tests/other/test_yt_snapshot.py` |
 
 ## Spin and multi-component fields
 

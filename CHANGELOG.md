@@ -26,4 +26,4 @@ First public version of SCHRONOS, exported from the private development reposito
 - i-SPin (`self_int_model='ispin'`) is refused for spin >= 1 `Wave_vector_class` fields, which evolve in the spherical basis; pass the
   Cartesian components as separate `Wave_function` objects.
 - A soliton profile is rescaled to `desired_soliton_mass` independently of the working directory.
-- Not yet released: citation metadata (ORCID, DOI, release date) is incomplete.
+- Optional yt support for 3D density slices and line-of-sight projections (install the plots extra).

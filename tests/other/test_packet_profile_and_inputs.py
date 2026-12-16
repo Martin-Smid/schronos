@@ -14,7 +14,7 @@
 
 from contextlib import redirect_stdout
 from pathlib import Path
-import glob
+from importlib.resources import files
 import io
 import shutil
 import sys
@@ -34,7 +34,8 @@ from schronos.Classes.Wave_Packet_Class import Packet
 from schronos.Errors.Errors import InitWaveParamsError
 from test_wave_packet_fixes import expect, make_packet, make_sim
 
-PROFILE = "schronos/solitons/GroundState(1).dat"
+PROFILES = files("schronos").joinpath("solitons")
+PROFILE = str(PROFILES.joinpath("GroundState(1).dat"))
 warnings.simplefilter("ignore")
 
 
@@ -92,7 +93,7 @@ def check_2(tmp):
     negative_phi = write_profile(tmp / "negative_phi.dat", [(x, -p) for x, p in good])
     assert np.all(pk.read_ground_state_data(negative_phi)[:, 1] <= 0)
     assert np.all(np.isfinite(make_packet(sim, negative_phi).create_psi_0()))
-    for path in sorted(glob.glob("schronos/solitons/*.dat")):
+    for path in sorted(str(f) for f in PROFILES.iterdir() if f.name.endswith(".dat")):
         table = pk.read_ground_state_data(path)
         assert table.shape[0] >= 2 and np.all(np.diff(table[:, 0]) > 0), path
 

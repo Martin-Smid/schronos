@@ -58,6 +58,19 @@ python -m plots.plot_from_snapshot schronos_output/simulation_... --component al
 python -m plots.plot_max_values schronos_output/simulation_... --no-show
 ```
 
+### Project a 3D density field
+
+From the repository root, install the optional `yt` dependency and integrate the latest wave density along the z axis:
+
+```bash
+python -m pip install -e ".[plots]"
+python -m plots.plot_from_snapshot --component uldm --projection --log --cmap cmyt.algae --no-show
+```
+
+A slice shows volume density ($M_\odot/\mathrm{kpc}^3$ in the default units). A projection shows surface density ($M_\odot/\mathrm{kpc}^2$) and reads the full cube into memory. For adaptive cosmological runs the coordinates and densities are comoving. The snapshot time is in the simulation's time units.
+
+With `yt` installed, physical 3D snapshots use it for both views. Without it, slices still work. The projection requires box boundaries and physical units in `run_config.json`. Use `--output` to choose a file or keep the separate `density_` and `projection_` filenames.
+
 ## Recover or continue a run
 
 Use `from_checkpoint` and `resume` after an interruption. At a completed physical endpoint, use `start_new_segment` and then call `evolve`. The [run modes guide](run_modes.md) covers checkpoint paths, output directories, adaptive comoving recovery and older files.

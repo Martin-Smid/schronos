@@ -8,6 +8,7 @@ Checks
        converged (residual below MAX_RESIDUAL),
     4) 3D with the black hole at an offset and pin_centroid: the centroid of psi stays on the pinned point (MAX_CENTROID_SHIFT)."""
 
+from importlib.resources import files
 from pathlib import Path
 import sys
 
@@ -39,7 +40,7 @@ MAX_CENTROID_SHIFT = 1.0e-6         # [kpc]
 
 
 def main():
-    path = PROJECT_ROOT / "schronos" / "solitons" / "GroundState(1).dat"
+    path = files("schronos").joinpath("solitons", "GroundState(1).dat")
     ref = np.loadtxt(path)
     with open(path) as f:
         u0_ref, omega_ref = (float(x) for x in f.readline()[1:].split())

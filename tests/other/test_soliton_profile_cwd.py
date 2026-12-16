@@ -15,6 +15,7 @@ import shutil
 import sys
 import tempfile
 from contextlib import redirect_stdout
+from importlib.resources import files
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -66,7 +67,7 @@ def same(a, b):
 def main():
     start = os.getcwd()
     tmp = Path(tempfile.mkdtemp(prefix="soliton_cwd_"))
-    packaged = PROJECT_ROOT / RELATIVE
+    packaged = files("schronos").joinpath("solitons", "GroundState(1).dat")
     try:
         os.chdir(PROJECT_ROOT)
         root = build(RELATIVE)

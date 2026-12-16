@@ -65,6 +65,7 @@ python -m plots.plot_rot_curves simulation_... --time 0.01
 ```
 
 - `plot_from_snapshot` selects total density (`all`), baryon density (`baryons`), or wave density (`uldm`). The default component is `all`. `--z-index` selects the XY slice in 3D and defaults to the middle slice.
+- For a physical 3D snapshot, install `python -m pip install -e ".[plots]"` and use `python -m plots.plot_from_snapshot --projection --log --cmap cmyt.algae` for a surface density map. The projection integrates along z and loads the full cube. Omit `--projection` to read just one plane.
 - `plot_density` shows saved radial profiles from fixed-step runs on log axes. For snapshots, profiles, and rotation curves, `--time` chooses the nearest saved time. The default is the latest time available to the plotter.
 - `plot_energies` shows the recorded energy history. `plot_max_values` uses `max_values.csv` from runs with `save_max_vals=True` and plots `(peak density / initial recorded peak density) ** 0.25`. The CLI also runs as `python plots/plot_max_values.py`.
 - `trajectory_plotting` follows the density maximum recorded in `max_locations.txt`. `plot_particle_trajectory` follows a tracked particle from `particle_trajectory.csv`.

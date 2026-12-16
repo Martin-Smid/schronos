@@ -8,7 +8,7 @@ Two propagators with the same signature propagate(psi0, dim, N, L, g, h, steps_p
   * propagate_reference: an INDEPENDENT minimal Strang split-step NLSE written here with numpy (not part of the solver): half Kerr phase
     exp(-i g |psi|^2 h/2), free drift in k space exp(-i k^2 h/2), half Kerr phase. Used to prove the logic of the tests (and as the control of the analytic results);
   * propagate_solver: the solver (order 4, no gravity, hbar = m = 1) with the Kerr term.
-solver_has_kerr() tells whether Simulation_Class knows self_int_model; if not the tests print PENDING and only the reference part runs.
+Both the reference and the installed solver are required.
 """
 from pathlib import Path
 import sys
@@ -18,11 +18,6 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import optics_common as oc
 from scipy.integrate import solve_ivp
-
-
-def solver_has_kerr():
-    src = (oc.ROOT / "schronos" / "Classes" / "Simulation_Class.py").read_text(encoding="utf8")
-    return "self_int_model" in src
 
 
 def propagate_reference(psi0, dim, N, L, g, h, steps_per_snap, n_snap):
@@ -47,13 +42,8 @@ def propagate_solver(psi0, dim, N, L, g, h, steps_per_snap, n_snap, order=4):
 
 
 def backends():
-    """[(name, function)] to run: the reference always, the solver when it has the Kerr term (else a PENDING message)."""
-    out = [("reference", propagate_reference)]
-    if solver_has_kerr():
-        out.append(("solver", propagate_solver))
-    else:
-        print("PENDING: Simulation_Class has no self_int_model (Kerr term): the solver part of this test is skipped, only the reference NLSE was run")
-    return out
+    """Always exercise the installed solver as well as the reference."""
+    return [("reference", propagate_reference), ("solver", propagate_solver)]
 
 
 def finish(name, backend_list, t0):

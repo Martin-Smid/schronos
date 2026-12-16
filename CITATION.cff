@@ -8,8 +8,8 @@ version: "0.1.0"
 authors:
   - family-names: "Šmíd"
     given-names: "Martin"
-    # orcid: "https://orcid.org/TODO"
-    affiliation: "Institute of Physics of the Czech Academy of Sciences (FZU), Prague; Czech Technical University in Prague (FNSPE)"
+    orcid: "https://orcid.org/0009-0003-5785-113X"
+    affiliation: "Faculty of Nuclear Sciences and Physical Engineering, Czech Technical University in Prague, Czech Republic; Institute of Physics of the Czech Academy of Sciences, Prague, Czech Republic"
 repository-code: "https://github.com/Martin-Smid/schronos"
 license: MIT
 abstract: >-
