@@ -1,6 +1,6 @@
 """Step 1 of the cross-code L2 benchmark: write the initial condition ONCE per (problem, N) (used unchanged by all three codes).
 Needs cupy (our soliton constructor); run from the repository root:  python tests/ULDM/crosscode_L2/make_ic.py <problem> [N ...]
-Output: tests/ULDM/results/crosscode_L2/ic/ic_<problem>_N<N>.npz (psi0 complex128 + hbt, G, L, T, ...), git-ignored.
+Output: tests/ULDM/results/crosscode_L2_fixed_ic/ic/ic_<problem>_N<N>.npz (psi0 complex128 + hbt, G, L, T, ...), git-ignored.
 The soliton constructor draws a random global phase per soliton: it is removed here (a soliton profile is real and positive), so the
 initial condition is the same function at every N and the N-scan is meaningful. Momenta are exp(i k x) with k = 2 pi n / L (periodic)."""
 import sys
@@ -65,7 +65,7 @@ def main(problem, Ns):
             if problem == "soliton":
                 psi0 = psi_c
             else:
-                x0 = round(3 * r_c, 4)
+                x0 = C.MERGER_X0
                 k = 2 * np.pi * C.KBOOST_N / C.L                 # periodic boost; v = hbt k (about v_vir / 2 per soliton)
                 psi_a, psi_b = one_soliton(N, (-x0, 0, 0)), one_soliton(N, (x0, 0, 0))
                 psi0 = psi_a * np.exp(1j * k * X) + psi_b * np.exp(-1j * k * X)

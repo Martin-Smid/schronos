@@ -176,7 +176,7 @@ def main():
             evo_o = sim_o.evolution
             evo_o._audit_step = 0
             columns = list(evo_o.AUDIT_COLUMNS)
-            old_header = [c for c in columns if c not in ("dW_static", "dE_gas_radiated", "dE_gas_guard")]
+            old_header = [c for c in columns if c not in ("dW_static", "dU_self", "dE_gas_radiated", "dE_gas_guard")]
             old_path = Path(tmp_old) / "energy_events.csv"
             old_bytes = (",".join(old_header) + "\n" + ",".join(["1"] * len(old_header)) + "\n").encode()
             old_path.write_bytes(old_bytes)

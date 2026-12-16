@@ -131,6 +131,7 @@ def main():
         assert resid < 3.0e-2, f"N={N}: delta(t) is not a cosh, residual {resid:.2e}"
     print("PASS: linear quantum-Jeans oscillation and growth rates agree with omega^2 = (hbar k^2/2m)^2 - 4 pi G rho0")
     print("PASS")
+    return True
 
 
 if __name__ == "__main__":

@@ -48,11 +48,6 @@ def reference_kernel(x):
 
 
 def check_kernel():
-    try:
-        import mpmath  # noqa: F401
-    except ImportError:
-        print("1 mpmath is not installed: kernel accuracy check skipped")
-        return
     worst = 0.0
     for x in (1.0e-9, 1.0e-6, 1.0e-3, 0.01, 0.1, 0.3, 0.49999, 0.5, 0.50001, 0.7, 1.0, 2.0, 5.0):
         value = float(softened_force_kernel(cp.asarray([x]), 1.0)[0])
@@ -69,6 +64,7 @@ def check_kernel():
     # continuity at the switch x = 0.5
     below, above = (float(softened_force_kernel(cp.asarray([0.5 + d]), 1.0)[0]) for d in (-1.0e-12, 1.0e-12))
     assert abs(above - below) < 1.0e-10 * above
+    return True
 
 
 def check_coincident_and_small():
@@ -144,11 +140,13 @@ def check_energy_derivative():
 
 
 def main():
-    check_kernel()
+    if check_kernel() is not True:
+        raise AssertionError('missing high-precision kernel comparison')
     check_coincident_and_small()
     check_third_law()
     check_energy_derivative()
     print("PASS: softened pair force (stable small-x kernel, third law, derivative of the energy)")
+    return True
 
 
 if __name__ == "__main__":

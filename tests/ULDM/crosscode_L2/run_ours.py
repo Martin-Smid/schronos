@@ -2,8 +2,8 @@
     python tests/ULDM/crosscode_L2/run_ours.py <problem> [max_wall_min]
 Runs every job of l2_common.jobs(problem, "ours") whose output does not exist yet; the initial psi0 is read from make_ic.py output and
 injected after initialize_simulation (the dummy Gaussian only gives the simulation a wave function). Only the FINAL state is kept
-(the closing half kick is applied by the code at the last step). Output: results/crosscode_L2/out/ours_<problem>_N<N>_s<steps>_o<order>.npz
-(psi_final complex128, h, steps, wall). Simulation output folders are written under results/crosscode_L2/runs/ and deleted."""
+(the closing half kick is applied by the code at the last step). Output: results/crosscode_L2_fixed_ic/out/ours_<problem>_N<N>_s<steps>_o<order>.npz
+(psi_final complex128, h, steps, wall). Simulation output folders are written under results/crosscode_L2_fixed_ic/runs/ and deleted."""
 import os, shutil, sys, time
 from pathlib import Path
 

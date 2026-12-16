@@ -57,7 +57,7 @@ $$
 
 The ledger records signed energy changes, including ULDM absorption. Gas cooling and energy-floor injection have their own counters. The gravitational changes of gas or particle capture and sink formation are outside the ledger. For sink merges and reservoir draining, the ledger omits changes in interaction with the grid and the static potential. Consequently, `E_tot_cons` can jump at events and drift between them.
 
-When `self_int_model != 0`, `compute_energy` adds wave self-interaction energy to the logged `W`. `W_self` and `W_static` report the gravitational and static terms above.
+When `self_int_model != 0`, `compute_energy` returns the wave self-interaction energy as `U_self` and includes it once in the logged `W`. With interactions disabled `U_self` is zero. `W_self` and `W_static` report the gravitational and static terms above.
 
 (diag-sources)=
 ## What is taken from where

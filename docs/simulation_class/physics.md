@@ -82,7 +82,7 @@ E_tot_cons = K_total + W + U_iso + E_diss
 ```
 
 where `E_diss` sums energy dissipated by sinks (kinetic, formation, merging, absorbed from ψ) and the sponge. It is a bookkeeping
-diagnostic, not a guarantee of exact conservation. The deviation converges with `h`. The overhead depends on grid size and the other components. See [FFT counts](ev-cost). The sponge energy check is in `tests/other/test_sponge_energy.py`.
+diagnostic, not a guarantee of exact conservation. The deviation converges with `h`. The overhead depends on grid size and the other components. See [FFT counts](ev-cost). For a damping factor $d$, the booked loss is the energy of $\psi_+/d$ minus that of $\psi_+$, evaluated at the final phases. It includes the change in wave self-interaction energy. A single kick can give a negative loss because spatial damping can create gradients. See `tests/other/test_sponge_energy.py` and `tests/other/test_sponge_nonlinear.py`.
 
 (sim-self-int)=
 ## Self-interaction

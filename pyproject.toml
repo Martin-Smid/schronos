@@ -29,7 +29,7 @@ Repository = "https://github.com/Martin-Smid/schronos"
 cuda12 = ["cupy-cuda12x"]
 cuda11 = ["cupy-cuda11x"]
 docs = ["sphinx", "furo", "myst-parser"]
-test = ["docutils"]
+test = ["docutils", "mpmath>=1.3"]
 plots = ["yt>=4.4,<5"]
 
 [tool.setuptools.packages.find]

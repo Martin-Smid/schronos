@@ -192,12 +192,10 @@ def main():
     assert moved > 0.1 * sim.dx[0] and result < MAX_BALANCE
 
     # 5 odd grid
-    try:
-        scan("odd grid", 33, EPS_BH, EPS_RES, (0.25, 0.5), None)
-    except (ValueError, TypeError) as error:
-        print(f"5 odd grid not supported by Simulation_Class here ({type(error).__name__}), skipped")
+    scan("odd grid", 33, EPS_BH, EPS_RES, (0.25, 0.5), None)
     print("PASS: the force on a sink is the exact discrete adjoint of its source; the momentum balance with psi holds to rounding "
           "at any sub-cell position")
+    return True
 
 
 if __name__ == "__main__":

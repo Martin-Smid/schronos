@@ -78,6 +78,7 @@ def main():
     ax[1].set_xlabel("x"); ax[1].set_ylabel("rho at t = 0.5"); ax[1].legend()
     save_figure(fig, "hydro_advection.png")
     print("PASS: advected density wave converges and conserves mass, momentum and energy in 1D, 2D and 3D")
+    return True
 
 
 if __name__ == "__main__":

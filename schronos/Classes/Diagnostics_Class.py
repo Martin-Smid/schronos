@@ -38,8 +38,10 @@ class Diagnostics:
         K_total = K_flow + U_quantum + K_baryons
 
         W_self, W_static, W_total = self._compute_potential_energy(wave_functions, total_density)
+        U_self = 0.0
         if getattr(self.simulation, "self_int_model", 0):    # logged W then contains U_self (W_self and W_static stay as they are)
-            W_total = W_total + self.propagator.compute_self_interaction_energy(wave_functions)
+            U_self = self.propagator.compute_self_interaction_energy(wave_functions)
+            W_total = W_total + U_self
 
         U_iso_total = 0.0
         E_diss_total = float(getattr(self.simulation, 'E_diss_sponge_total', 0.0))
@@ -61,7 +63,7 @@ class Diagnostics:
         return {
             "K_total": K_total, "W": W_total, "U_iso": U_iso_total,
             "K_flow": K_flow, "U_quantum": U_quantum, "K_baryons": K_baryons,
-            "W_self": W_self, "W_static": W_static, "E_diss": E_diss_total,
+            "W_self": W_self, "W_static": W_static, "U_self": U_self, "E_diss": E_diss_total,
         }
 
     def _compute_potential_energy(self, wave_functions, total_density, current_time=None):   # wave_functions, current_time unused (old callers)

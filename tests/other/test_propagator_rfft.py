@@ -90,6 +90,7 @@ def main():
     check_against_reference()
     check_analytic()
     print("PASS: Poisson solver and force grids agree with the full-FFT reference (dim 1-3, N even and odd)")
+    return True
 
 
 if __name__ == "__main__":

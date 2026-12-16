@@ -104,6 +104,10 @@ def run_orbit(h):
     wave_function.psi = cp.asarray(wave_function.psi) * SCALE   # out-of-equilibrium soliton: it breathes
 
     # circular velocity from the force the particle actually feels on the grid at the start
+    # Include the tracer at its physical position even in the initial force solve.
+    # Otherwise its random placeholder perturbs v0 differently at each h.
+    tracer.positions = cp.asarray([[R0, 0.0, 0.0]])
+    tracer.invalidate_density_cache()
     density = evolution._compute_total_density(sim.wave_functions)
     phi_environment, phi_sink = evolution._compute_gravity_fields(density)
     forces = sim.propagator.compute_force_grids_from_potential(phi_environment + phi_sink)
@@ -136,21 +140,36 @@ def main():
         Simulation_Class.baryon_time_centered_force = previous
 
 
+def adjacent_orders(orbits):
+    # Compare all solutions at identical output times, without
+    # assigning zero error to the finest trajectory.
+    aligned = [orbit[::2**i] for i, orbit in enumerate(orbits)]
+    delta = [np.linalg.norm(a-b, axis=1).max() for a,b in zip(aligned, aligned[1:])]
+    delta = np.asarray(delta)
+    assert np.isfinite(delta).all() and np.all(delta > 0), delta
+    orders = np.log2(delta[:-1] / delta[1:])
+    print("Adjacent orbit differences [kpc]:", delta, "orders:", orders)
+    return orders
+
+
 def run_test():
     reference = run_orbit(H_REFERENCE)
     print(f"soliton {M_SOLITON:.2e} Msun (psi x {SCALE}), r0 = {R0} kpc, {T_END} Gyr, "
           f"reference h = {H_REFERENCE:.1e} ({len(reference) - 1} steps)")
     print(f"\n{'h [Gyr]':>10} {'steps':>7} {'max position error / r0':>24} {'apparent order':>14}")
 
+    orbits = []
     errors = []
     for h in H_LIST:
         orbit = run_orbit(h)
+        orbits.append(orbit)
         stride = int(round(h / H_REFERENCE))
         difference = np.linalg.norm(orbit - reference[::stride][: len(orbit)], axis=1)
         errors.append(float(difference.max() / R0))
         order = np.log2(errors[-2] / errors[-1]) if len(errors) > 1 else float("nan")
         print(f"{h:>10.1e} {len(orbit) - 1:>7} {errors[-1]:>24.3e} {order:>14.2f}")
 
+    np.testing.assert_allclose(adjacent_orders(orbits + [reference]), 1, atol=0.3, rtol=0)
     mean_order = float(np.log2(errors[0] / errors[-1]) / (len(errors) - 1))
     print(f"mean apparent order: {mean_order:.2f} (for a true order 1 it comes out ~1.4, for order 2 ~2.2)")
 

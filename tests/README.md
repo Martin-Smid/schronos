@@ -36,11 +36,15 @@ an RTX 3070 Laptop GPU took about 48 minutes. To run an individual check, use
 a command such as
 `python tests/sink/test_sink_pending_accretion.py`.
 
+Use plain Python with assertions enabled. The runner reports expected and completed cases. Each registered script normally contributes one case. Adaptive cosmology contributes seven. The tests in `REQUIRED` must explicitly confirm completion. A missing result, a reported skip or an inconclusive required case fails the run. Older checks signal failure by raising an exception.
+
+Run `python tests/other/test_runner_contract.py` to check these failure paths without a GPU. The adaptive timing benchmark is separate (`python tests/other/test_cosmology_adaptive.py cost`). Spin tests run separately.
+
 ### Standalone validation and research scripts
 
 | Area | Entry points |
 | --- | --- |
-| Gas | [Advection](gas/test_gas_hydro_advection.py) and [Kelvin–Helmholtz instability](gas/test_gas_hydro_kelvin_helmholtz.py) |
+| Gas | [Kelvin–Helmholtz instability](gas/test_gas_hydro_kelvin_helmholtz.py) |
 | ULDM | [Dressed soliton](other/test_dressed_soliton.py), [spatial convergence](ULDM/convergence_N.py), [time-step convergence](ULDM/convergence_h.py) |
 | Sinks | [Dynamical friction](sink/sink_friction.py), [parameter scan](sink/sink_friction_scan.py), and [energy conservation](sink/sink_energy_conservation.py) |
 | Spin | [Spin test and measurement guide](spin/README.md) |

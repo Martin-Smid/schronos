@@ -230,6 +230,36 @@ CHECKS = (
      'evolve output files: trajectory, max_locations, headers after resume, profile centre'),
 )
 
+# These checks report explicit completion; a missing result is not a pass.
+REQUIRED = {
+    "other/test_sponge_nonlinear.py": "Sponge energy including nonlinear interactions",
+    "sink/test_absorption_integral.py": "Integrated absorption versus SI flux and scheduled time",
+    "other/test_propagator_rfft.py": "Real FFT gravity versus analytic and full FFT fields",
+    "other/test_gravity_couplings.py": "Absolute gravity and coupled response matrix",
+    "ULDM/test_sp_refinement.py": "Complex field and density convergence in time and space",
+    "sink/test_independent_energy.py": "Independent event energy and closed oscillator drift",
+    "sink/test_periodic_sink_vector.py": "Periodic sink force magnitude and direction",
+    "ULDM/test_uldm_jeans.py": "Quantum Jeans growth and oscillation rates",
+    "gas/test_gas_hydro_advection.py": "Hydro advection and conservation in 1D to 3D",
+    "sink/test_sink_uldm_hui_vs_analytic.py": "Hui absorption versus analytic rates in SI",
+}
+
+CHECKS += tuple(("validation", path, label) for path, label in REQUIRED.items())
+ADAPTIVE = "other/test_cosmology_adaptive.py"
+CASES = ("limits", "wave", "particles", "fixed", "wave-restart", "particle-restart", "mixed-restart")
+
+
+def run_case(path, check, case=None):
+    result = check(case) if case is not None else check()
+    if result in ("SKIP", "INCONCLUSIVE", "BENCHMARK") or result is False:
+        raise RuntimeError(f"{path} {case or ''}: {result}")
+    if case is not None and result != "PASS":
+        raise RuntimeError(f"INCONCLUSIVE: no result for {path} {case}")
+    if path in REQUIRED or path in {"sink/test_sink_force_balance.py", "sink/test_sink_pair_kernel.py",
+                                    "other/test_restart_particles.py"}:
+        if result is not True:
+            raise RuntimeError(f"INCONCLUSIVE: missing completion from {path}")
+
 
 def load_check(relative_path):
     path = TESTS_DIR / relative_path
@@ -255,6 +285,16 @@ def main():
             print(f"{suite:10} tests/{path} - {label}")
         return
 
+    if not __debug__:
+        parser.error("Tests require assertions. Disable -O and PYTHONOPTIMIZE.")
+    if args.suite != "regression":
+        missing = REQUIRED.keys() - {path for _, path, _ in checks}
+        if missing:
+            parser.error(f"Missing required checks: {sorted(missing)}")
+    expected = sum(len(CASES) if path == ADAPTIVE else 1 for _, path, _ in checks)
+    print(f"Expected {expected} cases in {len(checks)} scripts")
+    completed = 0
+
     # Tests use data paths relative to the repository and import helpers by name.
     os.chdir(TESTS_DIR.parent)
     for directory in sorted(TESTS_DIR.iterdir()):
@@ -265,13 +305,17 @@ def main():
     for _, path, label in checks:
         print(f"\n--- {label} ---")
         check = load_check(path)
-        if path == "other/test_cosmology_adaptive.py":
-            for case in ("limits", "wave", "particles", "fixed", "wave-restart",
-                         "particle-restart", "mixed-restart", "cost"):
-                check(case)
-        else:
-            check()
+        for case in CASES if path == ADAPTIVE else (None,):
+            try:
+                run_case(path, check, case)
+            except Exception:
+                print(f"FAILED {path} {case or ''} after {completed}/{expected} completed cases")
+                raise
+            completed += 1
 
+    print(f"Completed {completed}/{expected} cases in {len(checks)} scripts")
+    if completed != expected:
+        raise RuntimeError("INCONCLUSIVE: incomplete suite")
     if args.suite == "all":
         print("\nALL TESTS PASSED")
     else:

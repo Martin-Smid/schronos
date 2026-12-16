@@ -25,7 +25,7 @@ Evolution reconstructs Diagnostics on restart. The checkpoint restores the cumul
 (diag-interface)=
 ## The interface to Evolution and Scribe
 
-`Evolution_Class.compute_total_energy` calls `compute_energy`, keeps `K_flow`, `U_quantum`, `K_baryons`, `W_self`, `W_static` as attributes and passes all returned values as floats to
+`Evolution_Class.compute_total_energy` calls `compute_energy`, keeps `K_flow`, `U_quantum`, `K_baryons`, `W_self`, `W_static` as attributes and passes the log fields as floats to
 `Scribe.log_energy_detailed`, which forms `E_total`, `W_over_E` and `E_tot_cons`. `Evolution_Class._grid_energy` (the energy of everything on the grid, used to book the energy removed by ULDM accretion
 and by the sponge when sinks exist) calls `compute_energy` without `current_time`.
 
@@ -34,7 +34,7 @@ and by the sponge when sinks exist) calls `compute_energy` without `current_time
 
 | Method | Inputs | Output | Called |
 |---|---|---|---|
-| `compute_energy(wave_functions, total_density, current_time=None)` | list of wave functions (objects with `.psi` and `calculate_density()`); `total_density`: CuPy `float64` grid, shape `(N,) * dim`, density without sinks; `current_time` is **not used** (kept for old callers) | dictionary with the keys `K_total, W, U_iso, K_flow, U_quantum, K_baryons, W_self, W_static, E_diss` (CuPy 0-d arrays or Python floats; Evolution converts all to `float`) | `Evolution_Class.compute_total_energy` (every energy record), `_grid_energy` |
+| `compute_energy(wave_functions, total_density, current_time=None)` | list of wave functions (objects with `.psi` and `calculate_density()`); `total_density`: CuPy `float64` grid, shape `(N,) * dim`, density without sinks; `current_time` is **not used** (kept for old callers) | dictionary with the keys `K_total, W, U_iso, K_flow, U_quantum, K_baryons, W_self, W_static, U_self, E_diss` (CuPy 0-d arrays or Python floats; Evolution converts all to `float`) | `Evolution_Class.compute_total_energy` (every energy record), `_grid_energy` |
 | `_compute_kinetic_energy(wave_functions)` | wave functions | tuple `(K_flow, U_quantum, K_baryons)`; also stores them and `last_kinetic_energy` on the object | `compute_energy`; Evolution's `_compute_kinetic_energy` wrapper |
 | `_compute_potential_energy(wave_functions, total_density, current_time=None)` | as above; `wave_functions` and `current_time` are **not used** (kept for old callers) | tuple `(W_self, W_static, W_total)`; also stores `W_self`, `W_static` on the object | `compute_energy`; Evolution's `_compute_potential_energy` wrapper |
 | `compute_radial_profile(total_density, *center, Nbins=250)` | density grid; one centre-cell index per dimension | `(bin_centers, rho_avg)`, NumPy arrays; **returns, does not save** | `Evolution_Class._compute_and_save_radial_profile` |

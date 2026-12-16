@@ -4,13 +4,13 @@ What is measured
     A sink at the centre of the box creates its potential analytically in k-space (mass smeared by a Gaussian of width
     sigma = softening_bh = 1.5 dx, periodic box, zero mode removed). The grid force a = -grad(phi) is computed from it
     by FFT derivatives and interpolated trilinearly for the particles (NBody._interpolate_force_trilinear).
-    Here this force is compared with the exact formula on spheres of different radii and in many directions.
+    Here this force is compared with the radial approximation on spheres of different radii and in many directions.
 
 Analytic reference (the source is a Gaussian in a periodic box with a homogeneous neutralising background)
     a_r(r) = G M / r^2 * [erf(x) - 2 x exp(-x^2) / sqrt(pi)]  -  (4 pi / 3) G M r / L^3,    x = r / (sqrt(2) sigma)
     The first term is the force of the smeared mass (for r >> sigma it is Newton's GM/r^2), the second is the effect of
-    the periodic box (the homogeneous background that removes k = 0; the images of the source do not change it further
-    for a cubic lattice up to the order (r/L)^5).
+    the periodic box (the homogeneous background that removes k = 0; the neglected periodic images can give
+    a nonradial force, so tangential residuals need not be interpolation errors).
     It is 6.5 % of Newton's force at r = L/4, so one must not measure against the bare GM/r^2.
 
 What is checked

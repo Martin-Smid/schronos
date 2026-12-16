@@ -144,6 +144,7 @@ def main():
     check_units()
     check_regimes()
     print("PASS")
+    return True
 
 
 if __name__ == "__main__":

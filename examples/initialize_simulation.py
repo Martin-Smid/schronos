@@ -1,6 +1,9 @@
 """Initialize and run a small ULDM simulation."""
 
-from examples._runtime import configure_cuda_on_windows
+if __package__:
+    from ._runtime import configure_cuda_on_windows
+else:
+    from _runtime import configure_cuda_on_windows
 
 configure_cuda_on_windows()
 

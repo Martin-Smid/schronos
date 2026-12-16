@@ -156,8 +156,8 @@ assert err_a < 1e-10, f"free packet error {err_a:.2e} is above the spectral leve
 assert abs(slopes[2] - 2) < 0.3, f"order 2 slope {slopes[2]:.2f}"
 assert abs(slopes[4] - 4) < 0.8, f"order 4 slope {slopes[4]:.2f}"
 r6 = res[res["order"] == 6]
-if r6["err_psi"].min() > 1e-12:
-    assert slopes[6] > 5.0, f"order 6 slope {slopes[6]:.2f}"
-else:
-    print("order 6 reaches round-off; slope not asserted")
+resolved = r6[r6["err_psi"] > 1e-12]
+assert len(resolved) >= 3, "INCONCLUSIVE: insufficient resolved order-6 data"
+p6 = np.polyfit(np.log(resolved["h"]), np.log(resolved["err_psi"]), 1)[0]
+assert p6 > 5.0, f"order 6 slope {p6:.2f}"
 print("PASS")

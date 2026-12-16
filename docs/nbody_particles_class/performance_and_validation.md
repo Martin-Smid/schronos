@@ -355,7 +355,7 @@ The new regression test is `tests/particle/test_particle_filter_force.py`: axial
 | `tests/other/test_static_potential_baryons.py` | Pass, 2026-11-30 | Motion and energy in a static harmonic potential, including a checkpoint restart that matches the uninterrupted run bitwise |
 | `tests/other/test_evolution_output_files.py` | Pass, 2026-11-30 | Single-particle trajectory, resumed output headers and radial-profile centre |
 | `tests/particle/test_particle_breathing_soliton.py` | Historical pass at `d613b14` | Mean apparent convergence order of 1.41 with a frozen force |
-| `tests/particle/test_particle_time_centered_force.py` | Historical pass at `d613b14` | Mean apparent convergence order of 2.21 with a time-centred force |
+| `tests/particle/test_particle_time_centered_force.py` | [Orbit test](particle-orbit-convergence) | Time refinement with a time-centred force |
 | `tests/particle/test_particle_kepler_orbit.py` | Test coverage | Comparison with DKD and convergence of a circular orbit around a sink |
 
 (nb-unverified)=
@@ -374,3 +374,31 @@ For one soliton and $10^5$ `Baryons` on an A100 (80 GB), `tests/particle/study_p
 | 256 | 28.5 | 24.2 |
 
 The solver skips the plain force grids when no `Fluid` reads them. See [FFT counts](ev-cost).
+
+(particle-orbit-convergence)=
+## Particle convergence in a breathing soliton
+
+The tracer starts at 1 kpc in a 10 kpc box with 64 cells per axis.
+Five runs halve the step from 0.0004 to 0.000025 Gyr at fixed spatial resolution.
+For each adjacent pair define $D_h$ as the maximum Euclidean position difference
+on the common output times of the coarsest trajectory. The finest trajectory
+also has integration error.
+
+Within the first 0.01 Gyr the tracer stays in one interpolation cell in the
+orbital plane. Here the test requires each $\log_2(D_h/D_{h/2})$ to lie
+within 0.3 of two and consecutive estimates to agree within 0.15.
+
+Across the full 0.2 Gyr, CIC forces are continuous but their spatial derivatives
+can jump at cell boundaries. A crossing occurs at a different fraction of a
+step after refinement. The test reports all adjacent orders, requires every
+difference to decrease and checks both $\tfrac12\log_2(D_h/D_{h/4})$
+estimates with the same order and consistency tolerances. The two estimates
+overlap. This measures temporal convergence for one tracer at fixed grid
+spacing. It sets no spatial accuracy bound.
+
+Run `python tests/particle/study_cic_orbit_windows.py` to vary the radius and end time.
+The full-orbit criterion is a regression check at this specific radius and
+duration. Repeating it at initial radii 0.75, 1 and 1.25 kpc and endpoint times
+0.05, 0.10, 0.15 and 0.20 Gyr gave 7 passes in 12 cases. All three radii failed
+at 0.15 Gyr. These are correlated samples from three trajectories per resolution.
+They do not support uniform second-order convergence across cell crossings.

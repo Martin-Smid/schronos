@@ -22,6 +22,8 @@ After [installation](../README.md#installation), run from the repository root.
 python -m examples.initialize_simulation
 ```
 
+You can also run the file directly with `python examples/initialize_simulation.py`.
+
 The command prints the output directory. To plot a saved wave snapshot, use
 the printed path in the [wave-density example](../docs/scribe_class/performance_and_validation.md#plot-saved-wave-density).
 The soliton run contains only the wave field. To generate rotation-curve data,

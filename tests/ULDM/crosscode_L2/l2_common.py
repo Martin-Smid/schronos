@@ -9,7 +9,7 @@ Problems
   gauss    : free Gaussian packet (sigma = 0.5 kpc, plane-wave boost k = 2 pi 3 / L along x) with a negligible mass 1e-8 Msun, so that
              self-gravity is ~1e-14 and the exact free solution (periodic sum of Gaussians) is the reference. PyUL cannot switch gravity off.
   soliton  : ground state (M = 5.309e7 Msun) at rest: stationary, psi(t) = exp(-i w t) psi0. Reference: ours order 4 at 4x more steps.
-  merger   : two equal solitons at +-3 r_c, approach speed v_vir/2 each. Reference: ours order 4 at 4x more steps (N = 256: 2x).
+  merger   : two equal solitons at fixed +-2.0702 kpc, approach speed v_vir/2 each. Reference: ours order 4 at 4x more steps (N = 256: 2x).
 Job sets (see jobs()):  hscan = N in (64, 128) x 5 step counts (factor 16 in h);  nscan = N in (32, 64, 128, 256) at the smallest h;
 ref = ours order 4 with more steps (the reference solutions of the non-analytic problems).
 """
@@ -19,7 +19,8 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[3]
-RES = ROOT / "tests/ULDM/results/crosscode_L2"
+MERGER_X0 = 2.0702  # kpc, fixed across resolutions
+RES = ROOT / "tests/ULDM/results/crosscode_L2_fixed_ic"
 ICDIR, RUNDIR, OUTDIR = RES / "ic", RES / "runs", RES / "out"
 for _d in (ICDIR, RUNDIR, OUTDIR):
     _d.mkdir(parents=True, exist_ok=True)
@@ -49,7 +50,9 @@ def jobs(problem, code):
     for N in NSCAN_N:
         out += [(N, st[-1], o, "matched") for o in orders]
     if code == "ours" and not P["analytic"]:
-        out += [(N, 4 * st[-1], 4, "matched") for N in HSCAN_N] + [(256, 2 * st[-1], 4, "matched")]
+        # For each same-grid reference, refine time and space separately.
+        out += [(N, factor * st[-1], 4, "matched") for N in HSCAN_N for factor in (4, 8)]
+        out += [(256, factor * st[-1], 4, "matched") for factor in (2, 4)]
     if code == "jaxion" and not P["analytic"]:
         out += [(64, st[-1], 2, "native")]
     seen, res = set(), []

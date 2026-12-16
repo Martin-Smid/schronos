@@ -6,10 +6,11 @@ psi 6e-16, velocities 2e-16 and sink angular momentum 3e-15 of their maxima; res
 
 a) serialization is tested BITWISE: everything stored in the checkpoint (psi, all component arrays, accumulators and counters of the
    sink, sink tracker, step, time) read back right after loading equals the live state at the moment of saving;
-b) the continuation is tested against the measured scatter of uninterrupted runs: tolerances (relative to the scale of each quantity,
-   see TOLERANCE) are 10-100 x the largest scatter seen between 10 uninterrupted runs, and the scatter between two uninterrupted runs
-   of this test is asserted to be inside the same tolerance (so the tolerance cannot hide a restart error that a repeated run does not show).
-Positions and the sink reservoir mass were identical in all measured runs, but are compared with the same tolerance (no bitwise claim)."""
+b) continuations from steps 9 and 10 are compared after every step with the uninterrupted run.
+   Integer counters, clock and event types must agree exactly. Floating-point tolerances use
+   ten calibration runs. An additional uninterrupted run checks the same bounds separately.
+   Pending values are checked bitwise at load and by repeated sub-ULP credits separately.
+"""
 
 from pathlib import Path
 import sys
@@ -35,89 +36,141 @@ SINK_VALUES = ("masses", "mass_bh", "mass_res", "mass_bh_pending", "mass_res_pen
 TOLERANCE = 3e-14
 
 
+def flatten(out, key, value):
+    if isinstance(value, dict):
+        for k, v in value.items():
+            flatten(out, f"{key}.{k}", v)
+    elif isinstance(value, (list, tuple)):
+        out[key + ".length"] = len(value)
+        for i, v in enumerate(value):
+            flatten(out, f"{key}.{i}", v)
+    elif isinstance(value, cp.ndarray):
+        out[key] = cp.asnumpy(value)
+    else:
+        out[key] = value
+
+
 def full_state(sim, step, time, tracker):
-    out = {"step": step, "time": time, "E_diss_sponge_total": float(sim.E_diss_sponge_total), "psi": cp.asnumpy(sim.wave_functions[0].psi)}
-    if tracker is not None:
-        out["sink_tracker"] = np.asarray(cp.asnumpy(tracker))
-    for b in sim.baryonic_matter:
-        n = type(b).__name__
-        for name in ("positions", "velocities") + SINK_VALUES:
-            if hasattr(b, name):
-                out[f"{n}.{name}"] = cp.asnumpy(getattr(b, name)).copy()
-        if n == "SinkNBody":
-            for name in ("E_diss_formation_total", "E_diss_kin_total", "E_diss_kin_last", "E_diss_merge_total", "total_accreted_mass",
-                         "E_diss_uldm_total"):
-                out[f"{n}.{name}"] = float(getattr(b, name, 0.0))
-            for name in b.INSTANCE_COUNTERS:
-                out[f"{n}.counter.{name}"] = repr(getattr(b, name))
+    assert tracker is not None
+    out = dict(step=step, time=time, E_diss_sponge_total=float(sim.E_diss_sponge_total),
+               tracker=cp.asnumpy(tracker).copy())
+    for i, wf in enumerate(sim.wave_functions):
+        out[f"psi.{i}"] = cp.asnumpy(wf.psi)
+    for i, b in enumerate(sim.baryonic_matter):
+        prefix = f"{i}.{type(b).__name__}"
+        names = ["positions", "velocities"]
+        if type(b).__name__ == "SinkNBody":
+            names.extend(SINK_VALUES + ("E_diss_formation_total", "E_diss_kin_total", "E_diss_kin_last",
+                                        "E_diss_merge_total", "total_accreted_mass", "accretion_history",
+                                        "N") + b.INSTANCE_COUNTERS)
+        else:
+            names.extend(["m_particle"])
+        for name in names:
+            flatten(out, prefix + "." + name, getattr(b, name))
     return out
 
 
-def run_uninterrupted(tmp, live):
-    """One uninterrupted run; the live state at the moment of the checkpoint (step K) is captured into live."""
+def final_state(sim):
+    assert sim.current_step == 2 * K and sim.current_time == 2 * K * base.H
+    return full_state(sim, sim.current_step, sim.current_time, sim.evolution.sink_tracker.threshold_counter)
+
+
+def compare(a, b, *, exact=False):
+    assert a.keys() == b.keys(), a.keys() ^ b.keys()
+    worst = (0., "")
+    for key in a:
+        x, y = np.asarray(a[key]), np.asarray(b[key])
+        assert x.shape == y.shape and x.dtype == y.dtype, (key, x.dtype, y.dtype)
+        if x.dtype.kind in "US":
+            assert np.array_equal(x, y), key
+            continue
+        assert np.isfinite(x).all() and np.isfinite(y).all(), key
+        if exact or x.dtype.kind not in "fc" or key == "time" or key.endswith(".1") and ".accretion_history." in key:
+            assert x.tobytes() == y.tobytes(), key
+            continue
+        ref = x
+        if ".SinkNBody." in key:
+            prefix = key.split(".SinkNBody.")[0] + ".SinkNBody."
+            field = key[len(prefix):]
+            if field in ("mass_bh_pending", "mass_res_pending", "uldm_last_report.pending_mass"):
+                ref = a[prefix + "masses"]
+            elif field == "velocity_pending":
+                ref = a[prefix + "velocities"]
+            elif field == "uldm_last_report.quantization_error":
+                ref = a[prefix + "uldm_last_report.dM_expected"]
+        err = float(np.max(np.abs(x - y))) / max(float(np.max(np.abs(ref))), 1e-300)
+        # Differences of two grid sums suffer cancellation. Ten independent
+        # RTX 3070 runs (steps 10..20) gave ~1e-11 for the ULDM energy ledger
+        # and ~5e-13 for the momentum removed from psi. These are new scalar
+        # checks only. All serialized values above must still match exactly.
+        limit = TOLERANCE
+        if key.endswith(".E_diss_uldm_total"):
+            limit = 1e-10
+        elif ".uldm_last_report.dP_psi." in key:
+            limit = 5e-12
+        assert np.isfinite(err) and err <= limit, (key, err, x, y)
+        worst = max(worst, (err, key))
+    return worst
+
+
+def run(tmp, loaded=None):
     original = evolution_module.save_checkpoint
+    live = {}
 
     def capturing(simulation, wave_functions, scribe, current_step, current_time, *args, **kwargs):
-        tracker = getattr(getattr(simulation, "evolution", None), "sink_tracker", None)
-        live[int(current_step)] = full_state(simulation, int(current_step), float(current_time),
-                                             None if tracker is None else tracker.threshold_counter)
+        tracker = simulation.evolution.sink_tracker
+        live[current_step] = full_state(simulation, current_step, current_time, tracker.threshold_counter)
         return original(simulation, wave_functions, scribe, current_step, current_time, *args, **kwargs)
 
     evolution_module.save_checkpoint = capturing
     try:
-        sim = base.build(tmp, particles=True)
-        base.quiet(lambda: sim.evolve(save_every=K, diagnostics_every=K))
+        if loaded is None:
+            sim = base.build(tmp, particles=True)
+            sim._sink_cfg = dict(density_threshold=1.0, consecutive_steps=100, check_interval=1)
+            base.quiet(lambda: sim.evolve(save_every=1, diagnostics_every=K))
+        else:
+            sim = loaded
+            base.quiet(sim.resume)
     finally:
         evolution_module.save_checkpoint = original
-    return sim, Path(sim.snapshot_directory) / "checkpoints" / f"step_{K:08d}" / "manifest.json"
+    compare(live[2*K], final_state(sim), exact=True)
+    return sim, live
 
 
-def scatter(a, b):
-    """Per-quantity max |a - b| / scale (scale: sink mass for the masses, max |velocity| for the velocity-like ones, own maximum otherwise)."""
-    out = {}
-    for name, x in a.items():
-        if not isinstance(x, np.ndarray) or name.endswith("tracker"):
-            continue
-        field = name.split(".")[-1]
-        if field in ("mass_bh_pending", "mass_res_pending"):
-            reference = a["SinkNBody.masses"]
-        elif field == "velocity_pending":
-            reference = a["SinkNBody.velocities"]
-        else:
-            reference = x
-        out[name] = float(np.abs(x - b[name]).max()) / max(float(np.abs(reference).max()), 1e-300)
-    return out
+def check_pending():
+    from schronos.Classes.Nbody_classes.Sink_N_Body import _credit
+
+    value = cp.asarray([1.0], dtype=cp.float64)
+    pending = cp.zeros_like(value)
+    ulp = np.spacing(1.)
+    for j in range(1, 18):
+        value, pending = _credit(value, pending, cp.asarray([ulp / 8]))
+        # Express both parts in ULPs before adding to avoid rounding the reference.
+        assert (value.item() - 1.) / ulp + pending.item() / ulp == j / 8
+    assert value.item() == 1. + 2 * ulp
 
 
 def main():
-    tmp = tempfile.mkdtemp(prefix="restart_particles_")
-    live = {}
-    first, manifest = run_uninterrupted(tmp, live)
-    final_first = full_state(first, 2 * K, 0.0, None)
-    assert float(first.baryonic_matter[-1].mass_res[0]) > 0.0, "sink absorbed nothing: the test would prove little"
-
-    # a) serialization: the loaded state is bitwise the live state at the checkpoint
-    loaded = base.quiet(lambda: Simulation_Class.from_checkpoint(str(manifest)))
-    tracker = loaded._restart_sink_tracker
-    after_load = full_state(loaded, int(loaded.current_step), float(loaded.current_time), tracker)
-    bad = [k for k, v in live[K].items() if not np.array_equal(np.asarray(v), np.asarray(after_load[k]))]
-    assert not bad, f"checkpoint round trip is not bitwise identical: {bad}"
-    print(f"  a) loaded checkpoint == live state at step {K}: {len(live[K])} quantities bitwise identical (incl. step, time, counters, tracker)")
-
-    # b) continuation: restart from that checkpoint, a second uninterrupted run, both against the first one
-    base.quiet(loaded.resume)
-    resumed = full_state(loaded, 2 * K, 0.0, None)
-    second, _ = run_uninterrupted(tempfile.mkdtemp(prefix="restart_particles_"), {})
-    final_second = full_state(second, 2 * K, 0.0, None)
-    restart_diff, repeat_diff = scatter(final_first, resumed), scatter(final_first, final_second)
-    failures = []
-    for name in restart_diff:
-        print(f"  b) {name:32s} restart {restart_diff[name]:9.2e}   repeated uninterrupted run {repeat_diff[name]:9.2e}   tolerance {TOLERANCE:.0e}")
-        for label, value in (("restart", restart_diff[name]), ("repeated run", repeat_diff[name])):
-            if value > TOLERANCE:
-                failures.append(f"{name} ({label}: {value:.2e} > {TOLERANCE:.0e})")
-    assert not failures, f"continuation outside the measured numerical scatter: {failures}"
-    print("PASS: checkpoint serialization is bitwise; the restart of the particle configuration stays within the scatter of uninterrupted runs")
+    check_pending()
+    with tempfile.TemporaryDirectory(prefix="restart_particles_") as tmp:
+        first, states = run(tmp)
+        assert float(first.baryonic_matter[-1].mass_res[0]) > 0
+        with tempfile.TemporaryDirectory() as repeat:
+            _, control = run(repeat)
+            print("Independent repeat", compare(states[2*K], control[2*K]))
+        for k in (K, K-1):
+            manifest = Path(first.snapshot_directory) / "checkpoints" / f"step_{k:08d}" / "manifest.json"
+            loaded = base.quiet(lambda: Simulation_Class.from_checkpoint(str(manifest)))
+            snapshot = full_state(loaded, loaded.current_step, loaded.current_time, loaded._restart_sink_tracker)
+            assert np.any(snapshot["tracker"])
+            compare(states[k], snapshot, exact=True)
+            _, resumed = run(tmp, loaded)
+            assert resumed[k+1]["1.SinkNBody.accretion_history.length"] > snapshot["1.SinkNBody.accretion_history.length"]
+            for j in range(k+1, 2*K+1):
+                compare(states[j], resumed[j])
+            print("Round trip and continuation", k, len(snapshot), "fields")
+    print("PASS: particle restart, counters and absorption history")
+    return True
 
 
 if __name__ == "__main__":

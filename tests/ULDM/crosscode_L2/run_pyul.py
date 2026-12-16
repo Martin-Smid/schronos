@@ -6,7 +6,7 @@ PYUL_PATCHED = directory with PyUltraLight_win.py.
 Unit map: L0 = 1 kpc, t' = t hbt / L0^2, psi' = sqrt(G) psi / hbt (PyUL: hbar = m = G = 1).
 Our psi0 replaces PyUL's soliton painter; time stepping, Poisson and kinetic step are PyUL code. PyUL has no gravity switch (the gauss
 problem therefore carries a negligible mass instead). The step count is forced to exactly `steps` (PyUL rounds it): checked below.
-Output: results/crosscode_L2/out/pyul_<problem>_N<N>_s<steps>_o2.npz (psi_final in OUR units, h, steps, wall)."""
+Output: results/crosscode_L2_fixed_ic/out/pyul_<problem>_N<N>_s<steps>_o2.npz (psi_final in OUR units, h, steps, wall)."""
 import contextlib, io, os, shutil, sys, time, types
 from pathlib import Path
 

@@ -2,6 +2,9 @@
 
 ## 0.1.0 (unreleased)
 
+- Include wave self-interaction in sponge energy accounting and in the optional event audit (`dU_self`). Existing energy logs retain their layout.
+- Add independent tests of absorption, gravity, energy, periodic sink forces and wave convergence. Require Python assertions for the test runner.
+
 First public version of SCHRONOS, exported from the private development repository without its history.
 
 - Spectral (FFT) Schroedinger-Poisson solver on GPU (CuPy), 1D/2D/3D, orders 2/4/6, N-component (spin) fields.

@@ -238,7 +238,9 @@ def main(case):
     start = perf_counter()
     with tempfile.TemporaryDirectory() as folder:
         cases[case](folder)
-    print(f"PASS {case} ({perf_counter()-start:.2f} s)")
+    status = "BENCHMARK" if case == "cost" else "PASS"
+    print(f"{status} {case} ({perf_counter()-start:.2f} s)")
+    return status
 
 
 if __name__ == "__main__":

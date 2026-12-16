@@ -85,8 +85,10 @@ def main():
             worst_ref = max(worst_ref, err_ref)
             worst_angle = max(worst_angle, angle)
             if r <= 0.25 * L * 1.0001:
+                assert err_vec < MAX_ERROR_UP_TO_QUARTER and angle < MAX_ERROR_UP_TO_QUARTER
                 worst_quarter = max(worst_quarter, err_mag)
             if r <= 0.125 * L * 1.0001:
+                assert err_vec < MAX_ERROR_UP_TO_EIGHTH and angle < MAX_ERROR_UP_TO_EIGHTH
                 worst_eighth = max(worst_eighth, err_mag)
     print(f"worst (i) reference error at N = {N_GRID}: {worst_ref:.1e}; worst angle (iii): {worst_angle:.1e} rad")
     print(f"worst (iv) error of |a| for true r <= L / 8: {worst_eighth:.2e}, for true r <= L / 4: {worst_quarter:.2e}")

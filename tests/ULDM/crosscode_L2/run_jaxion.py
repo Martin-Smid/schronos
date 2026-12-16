@@ -3,7 +3,7 @@ Run with the jaxion venv (clean LD_LIBRARY_PATH) from the repository root:
     ~/venvs/jaxion_a100/bin/python tests/ULDM/crosscode_L2/run_jaxion.py <problem>
 mode matched: G and hbar/m equal to OUR values, time unit = Gyr, so differences come from the algorithms only (jaxion: unmerged KDK,
 its own FFT Poisson, no dealiasing, k = 0 removed). mode native (one job per non-analytic problem): jaxion's own constants (G ~3.5e-4 higher).
-Output: results/crosscode_L2/out/jaxion_<problem>_N<N>_s<steps>_o2[_native].npz (psi_final, h, steps, wall incl. JIT compile)."""
+Output: results/crosscode_L2_fixed_ic/out/jaxion_<problem>_N<N>_s<steps>_o2[_native].npz (psi_final, h, steps, wall incl. JIT compile)."""
 import os, sys, time
 from pathlib import Path
 

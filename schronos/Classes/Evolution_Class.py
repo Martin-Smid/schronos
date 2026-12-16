@@ -705,6 +705,13 @@ class Evolution_Class:
         has_sinks = any(self._is_sink_system(b) for b in (getattr(self.simulation, "baryonic_matter", None) or []))
         bh_propagator = cp.exp(-1j * phi_sink * dt_step / self.simulation.h_bar_tilde) if has_sinks else None
 
+        # Phase kicks preserve the interaction functional, including the
+        # i-SPin invariants. Sample it before damping to avoid dividing by d.
+        sponge = getattr(self.simulation, "sponge_potential", None) is not None
+        u_before = None
+        if sponge and not has_sinks and getattr(self.simulation, "self_int_model", 0):
+            u_before = self.propagator.compute_self_interaction_energy(wave_functions)
+
         dynamic_propagator = None
         for wf in wave_functions:
             # psi enters the dynamic propagator only through the self-interaction: otherwise one array serves all wave functions
@@ -729,17 +736,17 @@ class Evolution_Class:
         if getattr(self.simulation, "self_int_model", 0) == 2:       # the vector kick needs all components at once
             self.propagator.apply_ispin_kick(wave_functions, dt_step)
 
-        if getattr(self.simulation, "sponge_potential", None) is not None:
-            self._book_sponge_energy(wave_functions, dt_step, total_density, gravity_potential)
+        if sponge:
+            self._book_sponge_energy(wave_functions, dt_step, total_density, gravity_potential, u_before)
 
         return gravity_potential, phi_sink
 
-    def _book_sponge_energy(self, wave_functions, dt, total_density, gravity_potential):
+    def _book_sponge_energy(self, wave_functions, dt, total_density, gravity_potential, u_before=None):
         """Add the energy that the sponge removed from psi in this kick to simulation.E_diss_sponge_total.
 
-        The sponge is the factor d = exp(dt Im(V_s) / h_bar_tilde) <= 1 inside the kick propagator; it commutes with the other
-        factors, so psi / d is the state without the sponge and the booked energy is E(psi / d) - E(psi), with E = K + W as
-        logged in E_total. psi is not changed. Without sinks, only the changed parts are evaluated: K by one FFT pair per wave
+        The sponge is the factor d = exp(dt Im(V_s) / h_bar_tilde) <= 1 inside the kick propagator; psi / d reverses only the amplitude damping
+        at the final phases (the i-SPin rotation uses the damped density) and the booked energy is E(psi / d) - E(psi), with E = K + W as
+        logged in E_total. psi is not changed. Without sinks, include the change in self-interaction energy and evaluate K by one FFT pair per wave
         function, W = 1/2 int rho phi[rho] (+ cross terms) from the density change delta = rho(psi / d) - rho(psi) with
         W(rho_u) - W(rho_p) = int delta phi[rho_u] - 1/2 int delta phi[delta] (rho_u is the density before the damping)."""
         sim = self.simulation
@@ -770,7 +777,10 @@ class Evolution_Class:
         dW = cp.sum(delta * gravity_potential) - 0.5 * cp.sum(delta * self.propagator.compute_gravity_potential(delta, use_external=False))
         if self.static_potential_field is not None:
             dW = dW + cp.sum(delta * self.static_potential_field)
-        sim.E_diss_sponge_total += dK + float(dW) * dV
+        loss = dK + float(dW) * dV
+        if u_before is not None:
+            loss += u_before - self.propagator.compute_self_interaction_energy(wave_functions)
+        sim.E_diss_sponge_total += loss
 
     def _drift_all_wave_functions(self, wave_functions, time_factor_key='full'):
         """Apply drift step to all wave functions."""
@@ -842,7 +852,7 @@ class Evolution_Class:
         )
         self.W_self, self.W_static = values["W_self"], values["W_static"]
         self.last_kinetic_energy = self.diagnostics.last_kinetic_energy
-        self.scribe.log_energy_detailed(current_time, **{key: float(value) for key, value in values.items()})
+        self.scribe.log_energy_detailed(current_time, **{key: float(value) for key, value in values.items() if key != "U_self"})
         if self.log_extra_diagnostics:
             self.scribe.log_extra_diagnostics(float(current_time), self.diagnostics.extra_diagnostics(wave_functions, total_density))
         if self.save_max_vals:                                  # max values go to disk with every energy record, not only at the end
@@ -1230,12 +1240,12 @@ class Evolution_Class:
 
     # ---- optional per-event energy audit (sim.audit_energy_events = True; default off, nothing is computed or written then) ----
     AUDIT_COLUMNS = ["step", "order", "event", "ledger_kind", "dN_particles", "dM_particles", "dM_gas", "dM_bh", "dM_res", "dM_pending",
-                     "dM_psi", "dK_sink", "dK_nonsink_baryons", "dK_waves", "dW_grid_self", "dW_sink_self", "dW_cross", "dW_static", "dU_iso",
+                     "dM_psi", "dK_sink", "dK_nonsink_baryons", "dK_waves", "dW_grid_self", "dW_sink_self", "dW_cross", "dW_static", "dU_self", "dU_iso",
                      "dE_mech", "dE_ledger", "sum", "dL_form", "dL_kin", "dL_merge", "dL_uldm", "dL_sponge",
                      "dE_gas_radiated", "dE_gas_guard"]
 
     def _audit_snapshot(self, wave_functions):
-        """Mechanical energy (K + W + U_iso with W = grid self + sink self + cross + static, split into its parts), masses and ledger entries
+        """Mechanical energy (K + W + U_iso with W = grid self + sink self + cross + static + U_self, split into its parts), masses and ledger entries
         of the whole simulation right now (the parts add up to what compute_energy reports as K_total + W + U_iso)."""
         wfs = wave_functions or []
         values = self.diagnostics.compute_energy(wfs, self._compute_total_density(wfs))
@@ -1254,7 +1264,7 @@ class Evolution_Class:
                     M_pending=pend("mass_bh_pending") + pend("mass_res_pending"),
                     M_psi=sum(float(cp.sum(w.calculate_density())) * float(self.simulation.dV) for w in wfs),
                     K_sink=K_sink, K_nonsink_baryons=float(values["K_baryons"]) - K_sink, K_waves=float(values["K_flow"] + values["U_quantum"]),
-                    W_grid_self=W_grid, W_sink_self=W_sink_self, W_cross=W_cross, W_static=float(values["W_static"]), U_iso=float(values["U_iso"]),
+                    W_grid_self=W_grid, W_sink_self=W_sink_self, W_cross=W_cross, W_static=float(values["W_static"]), U_self=float(values["U_self"]), U_iso=float(values["U_iso"]),
                     L_form=led("E_diss_formation_total"), L_kin=led("E_diss_kin_total"), L_merge=led("E_diss_merge_total"),
                     L_uldm=led("E_diss_uldm_total"), L_sponge=float(getattr(self.simulation, "E_diss_sponge_total", 0.0)))
 
@@ -1305,14 +1315,14 @@ class Evolution_Class:
         row = {c: after[k] - before[k] for c, k in (("dN_particles", "N_particles"), ("dM_particles", "M_particles"), ("dM_gas", "M_gas"),
                ("dM_bh", "M_bh"), ("dM_res", "M_res"), ("dM_pending", "M_pending"), ("dM_psi", "M_psi"), ("dK_sink", "K_sink"),
                ("dK_nonsink_baryons", "K_nonsink_baryons"), ("dK_waves", "K_waves"), ("dW_grid_self", "W_grid_self"),
-               ("dW_sink_self", "W_sink_self"), ("dW_cross", "W_cross"), ("dW_static", "W_static"), ("dU_iso", "U_iso"), ("dL_form", "L_form"), ("dL_kin", "L_kin"),
+               ("dW_sink_self", "W_sink_self"), ("dW_cross", "W_cross"), ("dW_static", "W_static"), ("dU_self", "U_self"), ("dU_iso", "U_iso"), ("dL_form", "L_form"), ("dL_kin", "L_kin"),
                ("dL_merge", "L_merge"), ("dL_uldm", "L_uldm"), ("dL_sponge", "L_sponge"))}
         # These transfers already measure a cellwise loss, which can disappear in a difference of global totals.
         if label == "capture_gas":
             row["dM_gas"] = -float(result)
         if label == "uldm_absorption":
             row["dM_psi"] = -self.sink_system.uldm_last_report["dM_field"]
-        row["dE_mech"] = sum(row[c] for c in ("dK_sink", "dK_nonsink_baryons", "dK_waves", "dW_grid_self", "dW_sink_self", "dW_cross", "dW_static", "dU_iso"))
+        row["dE_mech"] = sum(row[c] for c in ("dK_sink", "dK_nonsink_baryons", "dK_waves", "dW_grid_self", "dW_sink_self", "dW_cross", "dW_static", "dU_self", "dU_iso"))
         row["dE_ledger"] = sum(row[c] for c in ("dL_form", "dL_kin", "dL_merge", "dL_uldm", "dL_sponge"))
         row["sum"] = row["dE_mech"] + row["dE_ledger"]
         self._audit_order = getattr(self, "_audit_order", 0) + 1
