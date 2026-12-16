@@ -1,73 +1,63 @@
-# SCHRONOS: GPU Schrödinger–Poisson framework with higher spin, gas, N-body and sink particles
+# SCHRONOS
 
-GPU (CuPy) simulation framework for ultralight (fuzzy) dark matter in 1D, 2D and 3D on a periodic grid.
-The dark-matter field is evolved with a pseudo-spectral (FFT) split-step solution of the Schrödinger–Poisson
-system, with time-stepping orders 2, 4 and 6. The field can carry an arbitrary non-negative integer spin
-(a spin-s field has 2s+1 components), and gravity is solved with the FFT Poisson solver on the same grid.
+SCHRONOS is a GPU-accelerated Schrödinger–Poisson solver for ultralight dark matter in one, two or three dimensions. It couples wave fields to collisionless particles, gas and accreting sinks through gravity.
 
-Baryonic components can be added and coupled to the dark matter only through gravity: collisionless
-N-body particles (stars), a finite-volume gas (`Fluid`: MUSCL reconstruction, HLLC or Rusanov flux, SSP-RK2 or Euler),
-and sink particles for black holes (analytic softened potential, optional gas accretion, sink-sink gravity
-and merging). Runs write snapshots, energy / mass diagnostics and checkpoints, and can be resumed or
-continued in new segments. Units are kpc, Msun and Gyr (particle mass `m_s` in eV/c²).
-
-The physical validation suite includes Sod shock tube, Jeans instability, free-fall collapse,
-Kepler orbits, and dynamical friction against linear theory (see `tests/README.md`).
+[Documentation](https://martin-smid.github.io/schronos/) · [Examples](examples/README.md) · [Validation](tests/README.md)
 
 ## Installation
 
-### Prerequisites
-
-An **NVIDIA GPU is required**, because the solvers run on CuPy. Install, in this order:
-
-1. **NVIDIA driver** (the normal gaming driver is enough). Check with `nvidia-smi`.
-2. **CUDA Toolkit 12.x** from <https://developer.nvidia.com/cuda-toolkit-archive> (pick a 12.x release)
-   (tested with 12.6). Check with `nvcc --version`. CUDA 13 is not supported (not tested).
-3. **Python 3.11** (tested with 3.11.4).
-
-### Install
+You need an NVIDIA GPU, an NVIDIA driver, CUDA Toolkit 12.x and Python 3.11 or newer. See the [installation guide](https://martin-smid.github.io/schronos/installation.html) for setup and GPU checks.
 
 ```bash
 git clone https://github.com/Martin-Smid/schronos.git
 cd schronos
-python -m venv venv
-source venv/bin/activate          # Windows: venv\Scripts\activate
-pip install -e ".[cuda12,test]"
-python tests/run_all.py
+python3 -m venv venv
+source venv/bin/activate
+python -m pip install -e ".[cuda12,test]"
 ```
 
-`pip install -e ".[cuda12,test]"` installs the Python dependencies together with the `cupy-cuda12x` wheel.
-The full test runner prints `ALL TESTS PASSED` on success. See the [test guide](tests/README.md)
-for individual checks and separate spin tests.
+On Windows, use `py -m venv venv` and activate with `.\venv\Scripts\Activate.ps1` in PowerShell or `venv\Scripts\activate.bat` in Command Prompt.
 
-To check that CuPy finds CUDA before running anything else:
+## Quick start
+
+Save this as `quickstart.py` in the repository root. It evolves a single soliton for 10 Myr in a 20 kpc box on a 32 × 32 × 32 grid.
+
+```python
+from importlib.resources import files
+from schronos import Simulation_Class, Wave_vector_class
+
+profile = files("schronos").joinpath("solitons", "GroundState(1).dat")
+
+sim = Simulation_Class(
+    dim=3,
+    boundaries=[(-10, 10)] * 3,
+    N=32,
+    total_time=0.01,
+    h=0.001,
+    save_max_vals=True,
+)
+soliton = Wave_vector_class(
+    simulation=sim,
+    packet_type=str(profile),
+    means=[0, 0, 0],
+    st_deviations=[0.5] * 3,
+    momenta=[0, 0, 0],
+    mass=1,
+    omega=1,
+    spin=0,
+    desired_soliton_mass=53_090_064.0,
+    random_seed=42,
+)
+sim.add_wave_vector(soliton)
+sim.evolve(save_every=5)
+print(sim.snapshot_directory)
+```
+
+Run the simulation and plot the central slice of the final density snapshot:
 
 ```bash
-python -c "import cupy; print(cupy.__version__, cupy.cuda.runtime.runtimeGetVersion())"
+python quickstart.py
+python plots/plot_from_snapshot.py --no-show
 ```
 
-### Running
-
-See the [user guide](docs/user_guide.md) (building blocks, output files, restarting and continuing runs) and
-[`examples/`](examples/README.md); for instance `python -m examples.initialize_simulation` runs a small
-soliton simulation. Output goes to `schronos_output/`.
-
-## Working with SCHRONOS
-
-- [Restart a run or generate a soliton profile](docs/run_modes.md)
-- [Experimental comoving simulations](docs/cosmology.md)
-- [Validation and regression tests](tests/README.md)
-
-For a solver-only install use `pip install -e ".[cuda12]"`. The `test`
-extra adds Docutils for the registered checks. Clusters with a compatible
-CuPy installation can use `pip install -e ".[test]"`.
-
-## Development
-
-### Building the documentation (no GPU needed)
-
-```bash
-pip install -r requirements-docs.txt
-python tools/make_tests_catalog.py          # regenerates docs/tests_catalog.md
-sphinx-build -b html docs docs/_build/html
-```
+The simulation prints its output directory under `schronos_output/`. The plotter prints the path to the saved PNG.
