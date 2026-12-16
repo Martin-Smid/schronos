@@ -1,0 +1,25 @@
+cff-version: "1.2.0"
+title: "schronos: GPU framework for coupled Schrödinger–Poisson, N-body, hydrodynamic and sink simulations"
+message: "If you use this software, please cite it using these metadata."
+type: software
+version: "0.1.0"
+# date-released: TODO (set at the release)
+# doi: TODO (Zenodo DOI after the first GitHub release)
+authors:
+  - family-names: "Šmíd"
+    given-names: "Martin"
+    # orcid: "https://orcid.org/TODO"
+    affiliation: "Institute of Physics of the Czech Academy of Sciences (FZU), Prague; Czech Technical University in Prague (FNSPE)"
+repository-code: "https://github.com/Martin-Smid/schronos"
+license: MIT
+abstract: >-
+  GPU (CuPy) solver for the Schrödinger–Poisson system of ultralight (fuzzy)
+  dark matter using a Fourier split-step method, coupled to N-body particles,
+  gas and sink particles.
+keywords:
+  - fuzzy dark matter
+  - ultralight dark matter
+  - Schrödinger–Poisson
+  - spectral method
+  - simulation
+# preferred-citation: TODO (add the paper once it is on arXiv / published)

@@ -1,0 +1,132 @@
+# Spin tests
+
+Plain Python scripts that check the spin (vector / tensor) and multicomponent part of the solver. Each prints `PASS` or raises
+an `AssertionError`. They need the same CUDA/CuPy environment as the simulation. Gravity only, no baryons.
+
+| script | what it checks |
+|---|---|
+| `test_spin_basis.py` | The polarization tensors of `Wave_vector_class.generate_spin_basis` are the textbook spin-s states (s = 0..4): orthonormal, symmetric, traceless, eigenstates of J_z and J^2, J_+ with Condon-Shortley phases. Pure NumPy, no GPU. |
+| `test_spin_rotation_invariance.py` | Mixing the 2s+1 polarization components with a unitary matrix leaves the evolution unchanged (rho and psi' = U psi), spin 1 and 2, 100 steps. A non-mixed control proves the test can tell coupled from uncoupled. |
+| `test_spin_scalar_reduction.py` | A spin-s vector whose components share one spatial profile evolves exactly like the scalar field (spin 1, 2, 3; random amplitudes and a single polarization). |
+| `test_spin_granule_statistics.py` | Density granule statistics: n = 2s+1 independent white Gaussian polarization fields (N = 64, gravity off) give rho/rho_mean ~ Gamma(n, 1/n), i.e. variance(delta) = 1/n and skewness(delta) = 2/sqrt(n), and these stay unchanged under free evolution (100 steps). Also prints what the code's own amplitudes (one shared spatial profile for all components) give: variance * n = n instead of 1. |
+| `test_spin_independent_fields.py` | The opt-in generator `Wave_vector_class(..., independent_fields=True, power_spectrum=None)`: every polarization gets its own Gaussian random field, `psi_m = a_m g_m`, with mass fractions `a_m^2` (equal by default). Checks that the code's own fields reproduce Gamma(n, 1/n) (s = 1, 2, 3, t = 0 and after free evolution), that unequal fractions give variance = sum f_m^2, exact component and total masses, seed reproducibility and uncorrelated components, that the momentum factor is applied exactly once, and that the default path (one shared profile) is unchanged. |
+
+## How to run
+
+From the repository root, with the project venv, one script at a time:
+
+```
+python tests/spin/test_spin_basis.py
+python tests/spin/test_spin_rotation_invariance.py
+python tests/spin/test_spin_scalar_reduction.py
+python tests/spin/test_spin_granule_statistics.py
+python tests/spin/test_spin_independent_fields.py
+python tests/spin/test_composite_components.py
+```
+
+(Windows: `.\venv\Scripts\python.exe tests\spin\test_spin_basis.py`, and so on.)
+`test_spin_scalar_reduction.py` imports helpers from `test_spin_rotation_invariance.py`, so keep them in the same folder.
+They are not part of `tests/run_all.py`. Runtime: seconds on a laptop GPU. The solver prints many debug lines
+(`passed mass is ...`); the lines that matter start with `spin`, `largest deviation` or `PASS`.
+
+## Reference result (RTX 3070 Laptop, 2026-10-30, commit 7853af1 plus the move to this folder)
+
+All three print PASS; every error is at rounding level (about 1e-14 or smaller).
+
+| script | printed numbers |
+|---|---|
+| `test_spin_basis.py` | largest deviation: orthonormal 6.66e-16, symmetric 1.11e-16, traceless 2.22e-16, Jz 4.16e-17, J2 1.78e-15, Jplus 8.88e-16 |
+| `test_spin_rotation_invariance.py` | spin 1: rho error 3.88e-15, psi error 1.29e-14, rho changed by 29.72, uncoupled control differs by 0.98. Spin 2: rho error 2.88e-15, psi error 9.46e-15, rho changed by 19.81, control differs by 0.96 |
+| `test_spin_scalar_reduction.py` | random amplitudes: spin 1 rho 1.34e-14 / psi_m 3.26e-14 / mass 0; spin 2 rho 7.79e-15 / psi_m 1.75e-14 / mass 1.86e-16; spin 3 rho 7.40e-15 / psi_m 1.46e-14 / mass 0. Single polarization m = 0: all errors exactly 0 for spin 1, 2, 3 |
+
+On another GPU (e.g. a P100) the numbers can differ in the last digits; PASS with errors around 1e-10 or
+smaller is the expected outcome. A failure means a real change in the spin sector (or the test), so report it
+instead of changing tolerances.
+
+## Note
+
+The scripts originally lived in `tests/`. The only change made when moving them here is the project-root line
+`Path(__file__).resolve().parents[1]` -> `parents[2]` (one folder deeper).
+
+## Granule statistics result (RTX 3070 Laptop, 2026-10-30, N = 64, 100 steps, runtime about 30 s)
+
+Printed as `variance*n`, `skewness*sqrt(n)/2`, `KS distance` (the first two should be 1, KS about 0.002 or less).
+
+| s | n | t = 0 | t = end |
+|---|---|---|---|
+| 0 | 1 | 1.0044, 1.0135, 0.0011 | 0.9960, 0.9983, 0.0013 |
+| 1 | 3 | 1.0023, 1.0045, 0.0010 | 0.9999, 1.0065, 0.0012 |
+| 2 | 5 | 1.0025, 0.9943, 0.0011 | 0.9998, 1.0108, 0.0014 |
+| 3 | 7 | 1.0002, 0.9958, 0.0012 | 0.9989, 0.9919, 0.0012 |
+
+Finding: `Wave_vector_class` builds every `psi_m` as one amplitude times ONE shared spatial profile, so with the code's
+own amplitudes `variance * n` = 2.99, 5.01, 7.00 for s = 1, 2, 3 (variance 1 for every s, the scalar-field statistics).
+Independent granule patterns per polarization are not generated by the code; the test supplies them itself.
+
+## Independent-fields result (RTX 3070 Laptop, 2026-10-30, N = 64, runtime about 20 s)
+
+`Wave_vector_class(..., independent_fields=True)` is opt-in; `power_spectrum` is a callable of |k| (flat if omitted),
+`polarization_coefficients` set the mass fractions `a_m^2` (default: equal, `a_m = 1/sqrt(n)`, no random draw), phases are
+ignored (irrelevant for a complex Gaussian field), `random_seed` makes the fields reproducible (a seed is drawn and
+stored in `random_seed` if omitted). The default path is untouched.
+
+Printed as `variance*n`, `skewness*sqrt(n)/2`, `KS distance` of the code's own fields:
+
+| s | n | t = 0 | t = end |
+|---|---|---|---|
+| 1 | 3 | 1.0014, 0.9999, 0.0019 | 0.9969, 0.9985, 0.0009 |
+| 2 | 5 | 0.9955, 0.9913, 0.0013 | 0.9991, 1.0074, 0.0011 |
+| 3 | 7 | 0.9965, 0.9990, 0.0016 | 0.9964, 0.9847, 0.0018 |
+
+Other printed numbers: component and total mass errors about 1e-16; unequal fractions (1/14, 4/14, 9/14): variance 0.4988
+vs sum f^2 = 0.5000; largest cross-correlation of two components 2.1e-3 (noise level 9.8e-3); momentum factor
+applied once (error 2.9e-16, mean k_x shift 2.000000 fundamentals); default path error 1.7e-16.
+
+Windows note: if a test stops with `PermissionError` in `Scribe.save_run_config` (`os.replace` of `run_config.json`),
+another process (editor/indexer) is holding the file for a moment; it is not a test failure. Run the test again.
+
+## Measurement: scalar vs spin 1 and 2 under gravity (`spin_gravity_comparison.py`)
+
+Not a pass/fail test but a measurement; it prints a table (mean +- scatter over seeds) and saves plots and one `.npz` per case in
+`schronos_output/spin_gravity_comparison<TAG>/` (outside git). The reusable analysis functions (spin density, power spectrum,
+core, collapse time, potential phase) are in `schronos/Functions/spin_analysis.py`.
+
+Run it yourself (repository root, project venv; sequential,):
+
+```
+python tests/spin/spin_gravity_comparison.py main      # spins 0, 1, 2 x seeds, N = 64 (about 15 min)
+python tests/spin/spin_gravity_comparison.py conv      # spin 1 at N = 48, 64, 96 (about 15 min)
+python tests/spin/spin_gravity_comparison.py report    # table and plots from the saved cases, no GPU
+```
+
+Parameters are the constants at the top of the file (N, BOX, RHO_MEAN, H, TOTAL_TIME, SAVE_EVERY, SEEDS, SPINS, K_MAX); any of
+them can be overridden without editing the file, e.g. in PowerShell
+`$env:RHO_MEAN='1e6'; $env:SEEDS='1,2'; $env:TAG='_mytest'; python tests/spin/spin_gravity_comparison.py main`.
+Cases already saved under the same TAG are skipped, so an interrupted run can be continued. The `simulation_*` folders of the runs
+(snapshots) are not deleted; their names are listed in `run_folders.txt` next to the results.
+
+Plots: `spin_gravity_comparison.png` (variance of rho/rho_mean vs time, rho_max/rho_mean vs time, P_rho(k) at the end; mean and
+scatter over seeds) and `convergence.png` (the same for N = 48, 64, 96).
+
+### Unequal polarization fractions and the soliton onset time
+`FRACTIONS=0.8,0.1,0.1` (environment variable of `spin_gravity_comparison.py`) sets the mass fractions f_m of the polarizations;
+the density variance at t = 0 is then sum f_m^2 and n_eff = 1 / sum f_m^2 is the effective number of independent components
+(equal fractions give n_eff = n, `1,0,0` gives n_eff = 1, i.e. the scalar field). The run folders now also contain
+`max_values.csv` (`save_max_vals=True`).
+
+The onset time of the soliton is read from the time series of `rho_max/rho_mean`: the baseline is the median of this quantity in
+2-6 Gyr, the onset is the first time after 6 Gyr at which it exceeds k times the baseline (k = 3 or 5). It is a proxy, not the
+soliton criterion of the literature, and only the onset time (not the values after it) is reliable at N = 64.
+Spin 1, N = 64, 25 or 50 Gyr: n_eff = 1 (f = 1,0,0): 9.2 +- 1.7 Gyr (k = 3) and 9.7 +- 1.4 Gyr (k = 5), 3 seeds;
+n_eff = 3 (equal fractions): 31.7 +- 5.2 Gyr and 39.6 +- 3.2 Gyr, 3 seeds; n_eff = 1.5 and 2.3 (one seed): 10.4 and 14.4 Gyr.
+
+## Measurement scripts (not tests; GPU, results go to `schronos_output/`, not in git)
+
+| script | what it does |
+|---|---|
+| `spin_gravity_comparison.py` | Self-gravitating independent Gaussian fields of s = 0, 1, 2 (and composite n-component fields for s = 1.5 / 2.5 / 3.5 / 4: n = 2s + 1 = 4 / 6 / 8 / 9 independent equal-mass components, not fields of spin s) in a periodic box; modes `main`, `conv`, `report`, settings by environment variables (see its docstring: `N, H, TOTAL_TIME, SAVE_EVERY, SEEDS, SPINS, FRACTIONS, TAG, SIM_DIR`). |
+| `onset_times.py` | Soliton onset time versus the effective number of components n_eff from the saved cases (CPU, no GPU); prints the table and saves `spin_onset_vs_neff.png`. |
+| `plot_peak_slice.py` | Slice through the density maximum of a snapshot, zoom, phase and profile against the soliton formula. |
+| `sink_infall.py` | Phase 2 of the sink-infall study: start a new segment from a finished `spin_gravity_comparison.py` run, drop a sink at distance `DIST` from the soliton, evolve (`NOSINK=1` gives the control without the sink). Environment variables in its docstring. |
+| `plot_infall.py` | Sink-to-peak distance versus time from the output of `sink_infall.py`. |
+| `test_composite_components.py` | Test (run alone, `PASS`): the n-component fields for s = 1.5, 2.5, 3.5, 4 have n components of equal mass and variance(rho / rho_mean) * n = 1 within 5 %. Not part of `tests/run_all.py`. |

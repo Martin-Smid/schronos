@@ -1,0 +1,11 @@
+# Dependencies of the documentation build only (no CuPy / CUDA: it is mocked in docs/conf.py, autodoc_mock_imports).
+# numpy, scipy, matplotlib, pandas, astropy, tqdm are imported at module level by schronos.Classes.*, so autodoc needs them.
+sphinx>=8
+furo
+myst-parser>=3
+numpy
+scipy
+matplotlib
+pandas
+astropy
+tqdm

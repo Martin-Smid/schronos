@@ -1,0 +1,23 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+docs/_build/
+tmp/
+# simulation output (default folder) and profiler data
+schronos_output/
+*.nsys-rep
+*.sqlite
+
+# Local documentation, editor state and generated test output
+/_site/
+/.vscode/
+/.github/modernize/
+/tests/**/results/
+/results/
+/tests/ULDM/crosscode_pyul_*.py

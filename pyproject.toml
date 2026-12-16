@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "schronos"
+version = "0.1.0"
+description = "SCHRONOS: GPU (CuPy) framework for coupled Schroedinger-Poisson, N-body, hydrodynamic and sink simulations"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = [
+    "numpy",
+    "scipy",
+    "matplotlib",
+    "pandas",
+    "astropy",
+    "tqdm",
+]
+
+[project.urls]
+Repository = "https://github.com/Martin-Smid/schronos"
+
+[project.optional-dependencies]
+# CuPy depends on the CUDA version: pick one (or use the CuPy of your cluster module).
+# Tested: Python 3.11.4 + numpy 2.2.2 + CuPy 13.3.0 (Windows) and Python 3.12 + CuPy 13.3.0 (CUDA 12 wheels, A100/P100).
+# "cupy-cuda12x[ctk]" (CUDA libraries from pip) is not declared: the validated CuPy 13.3.0 has no such extra.
+cuda12 = ["cupy-cuda12x"]
+cuda11 = ["cupy-cuda11x"]
+docs = ["sphinx", "furo", "myst-parser"]
+test = ["docutils"]
+
+[tool.setuptools.packages.find]
+include = ["schronos", "schronos.*"]
+
+[tool.setuptools.package-data]
+"schronos.solitons" = ["GroundState(1).dat"]
